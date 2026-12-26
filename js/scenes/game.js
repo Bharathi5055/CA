@@ -1,6 +1,6 @@
 /**
- * Starter voyage scene reached via Level Selection or Continue.
- * Supports progressive level completion, star awards, and checkpoint saving.
+ * Interactive voyage game scene featuring the nautical Soroban abacus,
+ * target matching, progressive level completion, and star awards.
  */
 (() => {
   "use strict";
@@ -17,49 +17,55 @@
     let hoveredId = null;
     let pressedId = null;
     let levelId = 1;
-    let sceneTime = 0;
     let statusBanner = "";
-    let earnedStars = 0;
     let completedNow = false;
+    let abacus = null;
+
+    const resetBtn = {
+      id: "reset",
+      label: "RESET BEADS",
+      x: 205,
+      y: 612,
+      w: 170,
+      h: 44,
+    };
 
     const completeBtn = {
       id: "complete",
       label: "COMPLETE STAGE",
-      subtitle: "Award stars & unlock next level",
-      x: 450,
-      y: 422,
-      w: 300,
-      h: 58,
+      x: 395,
+      y: 612,
+      w: 220,
+      h: 44,
       primary: true,
     };
 
     const nextBtn = {
       id: "next",
-      label: "NEXT STAGE",
-      subtitle: "Sail to the next unlocked chart",
-      x: 450,
-      y: 422,
-      w: 300,
-      h: 58,
+      label: "NEXT STAGE →",
+      x: 395,
+      y: 612,
+      w: 220,
+      h: 44,
       primary: true,
     };
 
     const levelsBtn = {
       id: "levels",
       label: "VOYAGE CHART",
-      x: 406,
-      y: 504,
-      w: 184,
-      h: 48,
+      x: 635,
+      y: 612,
+      w: 180,
+      h: 44,
     };
 
     const menuBtn = {
       id: "menu",
       label: "MAIN MENU",
-      x: 610,
-      y: 504,
-      w: 184,
-      h: 48,
+      x: 835,
+      y: 612,
+      w: 160,
+      h: 44,
     };
 
     function persistSave(state, targetLevelId) {
@@ -80,6 +86,7 @@
 
     function findTarget(x, y) {
       const primary = activePrimaryBtn();
+      if (hitTestRect(x, y, resetBtn)) return resetBtn.id;
       if (hitTestRect(x, y, primary)) return primary.id;
       if (hitTestRect(x, y, levelsBtn)) return levelsBtn.id;
       if (hitTestRect(x, y, menuBtn)) return menuBtn.id;
@@ -87,12 +94,10 @@
     }
 
     return {
-      onEnter({ state }, params = {}) {
+      onEnter({ config, state, sound }, params = {}) {
         hoveredId = null;
         pressedId = null;
-        sceneTime = 0;
         completedNow = false;
-        earnedStars = 0;
 
         const existing = state.get("savedVoyage");
         const progress = window.CompassLevels.normalizeProgress(
@@ -108,12 +113,29 @@
         }
 
         const level = window.CompassLevels.getLevelById(levelId);
+        abacus = new window.NauticalAbacus({
+          x: 230,
+          y: 172,
+          width: 740,
+          height: 356,
+          columns: 5,
+          config,
+        });
+        abacus.setTargetValue(level.abacusTarget);
+        abacus.onChange = (val) => {
+          if (val === level.abacusTarget) {
+            statusBanner = `Exact match (${val})! Click Complete Stage for 3 stars.`;
+            if (sound) sound.playConfirm();
+          } else {
+            statusBanner = `Slide beads to match ${level.abacusTarget} · Current: ${val}`;
+          }
+        };
+
         const entry = progress[level.id];
         if (entry && entry.completed) {
-          earnedStars = entry.stars;
-          statusBanner = `Previously completed with ${entry.stars}/3 stars`;
+          statusBanner = `Completed (${entry.stars}/3 ★) · Set ${level.abacusTarget} to replay`;
         } else {
-          statusBanner = `Target Bearing ${level.targetBearing} · Abacus Target ${level.abacusTarget}`;
+          statusBanner = `Slide beads to match target ${level.abacusTarget} · Top bead = 5, bottom = 1`;
         }
 
         persistSave(state, level.id);
@@ -124,15 +146,20 @@
       },
 
       onPointerMove(x, y, { engine, sound }) {
+        const overBead = abacus ? abacus.handlePointerMove(x, y) : false;
         const next = findTarget(x, y);
         if (next !== hoveredId) {
           hoveredId = next;
           if (hoveredId && sound) sound.playHover();
         }
-        engine.canvas.style.cursor = hoveredId ? "pointer" : "default";
+        engine.canvas.style.cursor = overBead || hoveredId ? "pointer" : "default";
       },
 
-      onPointerDown(x, y) {
+      onPointerDown(x, y, { sound }) {
+        if (abacus && abacus.handlePointerClick(x, y, sound)) {
+          pressedId = null;
+          return;
+        }
         pressedId = findTarget(x, y);
       },
 
@@ -142,9 +169,15 @@
         pressedId = null;
         if (!activated) return;
 
+        if (activated === "reset") {
+          if (abacus) abacus.reset();
+          if (sound) sound.playClick();
+          return;
+        }
+
         if (activated === "complete") {
-          const stars = 2 + (Math.random() < 0.55 ? 1 : 0);
-          earnedStars = stars;
+          const matched = abacus ? abacus.isTargetMatched() : false;
+          const stars = matched ? 3 : 2;
           completedNow = true;
 
           const updated = window.CompassLevels.completeLevel(
@@ -157,8 +190,8 @@
           const hasNext = levelId < window.CompassLevels.LEVELS.length;
           persistSave(state, hasNext ? levelId + 1 : levelId);
           statusBanner = hasNext
-            ? `Awarded ${stars}/3 stars · Stage ${levelId + 1} unlocked!`
-            : `Awarded ${stars}/3 stars · All voyages complete!`;
+            ? `Awarded ${stars}/3 ★ · Stage ${levelId + 1} unlocked!`
+            : `Awarded ${stars}/3 ★ · All voyages complete!`;
           if (sound) sound.playConfirm();
           return;
         }
@@ -186,11 +219,16 @@
         if (event.key === "Escape") {
           if (sound) sound.playClick();
           scenes.switchTo("levels", {}, { duration: 0.35 });
+        } else if (event.key === "r" || event.key === "R") {
+          if (abacus) abacus.reset();
+          if (sound) sound.playClick();
         }
       },
 
       update(dt) {
-        sceneTime += dt;
+        if (abacus) {
+          abacus.update(dt);
+        }
       },
 
       render(ctx, { config, engine, state, env }) {
@@ -215,57 +253,44 @@
         engine.beginLogicalSpace();
         drawChartBorder(ctx, logicalWidth, logicalHeight, colors);
 
-        // Decorative rotating compass emblem
-        ctx.save();
-        ctx.translate(cx, 178);
-        ctx.rotate(sceneTime * 0.25);
-        ctx.strokeStyle = colors.brassMuted;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(0, 0, 52, 0, Math.PI * 2);
-        ctx.stroke();
-
-        for (let i = 0; i < 8; i += 1) {
-          const a = (i * Math.PI) / 4;
-          ctx.strokeStyle = i % 2 === 0 ? colors.brassBright : colors.brassMuted;
-          ctx.lineWidth = i % 2 === 0 ? 2 : 1.2;
-          ctx.beginPath();
-          ctx.moveTo(Math.cos(a) * 32, Math.sin(a) * 32);
-          ctx.lineTo(Math.cos(a) * 52, Math.sin(a) * 52);
-          ctx.stroke();
-        }
-        ctx.restore();
-
+        // Compact nautical header above abacus
         ctx.save();
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
 
-        ctx.fillStyle = colors.brass;
-        ctx.font = "600 13px ui-monospace, SFMono-Regular, Menlo, monospace";
-        ctx.fillText(
-          `STAGE ${level.numeral}  ·  ${level.region.toUpperCase()}  ·  ${level.difficulty.toUpperCase()}`,
-          cx,
-          262
-        );
-
         ctx.fillStyle = colors.brassBright;
-        ctx.font = "700 40px Georgia, 'Times New Roman', serif";
-        ctx.fillText(level.title, cx, 304);
+        ctx.font = "700 28px Georgia, 'Times New Roman', serif";
+        ctx.fillText(`STAGE ${level.numeral}  ·  ${level.title.toUpperCase()}`, cx, 66);
 
-        ctx.fillStyle = colors.textPrimary;
-        ctx.font = "500 15px system-ui, -apple-system, sans-serif";
-        ctx.fillText(
-          `Bearing: ${level.targetBearing}   ·   Abacus Target: ${level.abacusTarget}`,
-          cx,
-          346
-        );
-
-        ctx.fillStyle = completedNow ? "#9ae6b4" : colors.textMuted;
+        ctx.fillStyle = colors.textMuted;
         ctx.font = "400 13px ui-monospace, SFMono-Regular, Menlo, monospace";
-        ctx.fillText(statusBanner, cx, 384);
+        ctx.fillText(
+          `${level.region}  ·  ${level.difficulty}  ·  Bearing ${level.targetBearing}`,
+          cx,
+          96
+        );
         ctx.restore();
 
+        // Render interactive Soroban Abacus
+        if (abacus) {
+          abacus.render(ctx);
+        }
+
+        // Dynamic feedback banner just above bottom bar
+        const matched = abacus && abacus.isTargetMatched();
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.fillStyle = completedNow || matched ? "#9ae6b4" : colors.textMuted;
+        ctx.font = "500 12px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillText(statusBanner, cx, 594);
+        ctx.restore();
+
+        // Bottom control buttons
         const primary = activePrimaryBtn();
+        drawNauticalButton(ctx, resetBtn, colors, {
+          hovered: hoveredId === resetBtn.id,
+          pressed: pressedId === resetBtn.id,
+        });
         drawNauticalButton(ctx, primary, colors, {
           hovered: hoveredId === primary.id,
           pressed: pressedId === primary.id,
