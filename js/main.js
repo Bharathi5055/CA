@@ -5,162 +5,121 @@
   const stage = document.getElementById("canvas-stage");
   const canvas = document.getElementById("abacus-canvas");
   const statusEl = document.getElementById("viewport-status");
-  const ctx = canvas.getContext("2d");
 
-  if (!stage || !canvas || !ctx) {
+  if (!stage || !canvas) {
     throw new Error("Compass Abacus: required canvas elements are missing.");
   }
 
-  /**
-   * Current responsive viewport metrics mapping CSS pixels, device pixels,
-   * and a centered logical coordinate space.
-   */
-  const viewport = {
-    cssWidth: 0,
-    cssHeight: 0,
-    dpr: 1,
-    scale: 1,
-    offsetX: 0,
-    offsetY: 0,
-  };
+  let reticleAngle = 0;
 
-  function computeViewport(width, height) {
-    const dpr = Math.min(window.devicePixelRatio || 1, config.maxDpr);
-    const scaleX = width / config.logicalWidth;
-    const scaleY = height / config.logicalHeight;
-    const scale = Math.min(scaleX, scaleY);
-
-    viewport.cssWidth = width;
-    viewport.cssHeight = height;
-    viewport.dpr = dpr;
-    viewport.scale = scale;
-    viewport.offsetX = (width - config.logicalWidth * scale) / 2;
-    viewport.offsetY = (height - config.logicalHeight * scale) / 2;
-  }
-
-  function resizeCanvas() {
-    const rect = stage.getBoundingClientRect();
-    const width = Math.max(1, Math.floor(rect.width));
-    const height = Math.max(1, Math.floor(rect.height));
-
-    computeViewport(width, height);
-
-    canvas.width = Math.round(width * viewport.dpr);
-    canvas.height = Math.round(height * viewport.dpr);
-    canvas.style.width = `${width}px`;
-    canvas.style.height = `${height}px`;
-
-    if (statusEl) {
-      statusEl.textContent = `${width}×${height} @ ${viewport.dpr}x`;
-    }
-
-    render();
-  }
-
-  function drawGrid(context, width, height) {
+  function drawGrid(ctx, width, height) {
     const step = 40;
-    context.save();
-    context.strokeStyle = config.colors.gridLine;
-    context.lineWidth = 1;
-    context.beginPath();
+    ctx.save();
+    ctx.strokeStyle = config.colors.gridLine;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
 
     for (let x = 0; x <= width; x += step) {
-      context.moveTo(x, 0);
-      context.lineTo(x, height);
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, height);
     }
     for (let y = 0; y <= height; y += step) {
-      context.moveTo(0, y);
-      context.lineTo(width, y);
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
     }
 
-    context.stroke();
-    context.restore();
+    ctx.stroke();
+    ctx.restore();
   }
 
-  function drawLogicalFrame(context) {
+  function drawCompassReticle(ctx, engine) {
     const { logicalWidth, logicalHeight, colors } = config;
     const cx = logicalWidth / 2;
     const cy = logicalHeight / 2;
 
-    // Outer logical coordinate frame
-    context.save();
-    context.strokeStyle = colors.frameBorder;
-    context.lineWidth = 2;
-    context.strokeRect(16, 16, logicalWidth - 32, logicalHeight - 32);
+    ctx.save();
+    ctx.strokeStyle = colors.frameBorder;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(16, 16, logicalWidth - 32, logicalHeight - 32);
 
-    // Subtle compass crosshair placeholder
-    context.strokeStyle = colors.brassMuted;
-    context.lineWidth = 1.5;
-    context.beginPath();
-    context.arc(cx, cy, 140, 0, Math.PI * 2);
-    context.stroke();
+    ctx.strokeStyle = colors.brassMuted;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 140, 0, Math.PI * 2);
+    ctx.stroke();
 
-    context.beginPath();
-    context.arc(cx, cy, 108, 0, Math.PI * 2);
-    context.stroke();
+    ctx.beginPath();
+    ctx.arc(cx, cy, 108, 0, Math.PI * 2);
+    ctx.stroke();
 
-    context.beginPath();
-    context.moveTo(cx - 175, cy);
-    context.lineTo(cx + 175, cy);
-    context.moveTo(cx, cy - 175);
-    context.lineTo(cx, cy + 175);
-    context.stroke();
+    // Rotating degree marker driven by delta-time
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(reticleAngle);
+    ctx.strokeStyle = colors.brass;
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 4; i += 1) {
+      const a = (i * Math.PI) / 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * 116, Math.sin(a) * 116);
+      ctx.lineTo(Math.cos(a) * 140, Math.sin(a) * 140);
+      ctx.stroke();
+    }
+    ctx.restore();
 
-    // Title label
-    context.fillStyle = colors.brass;
-    context.font = "600 28px system-ui, -apple-system, sans-serif";
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-    context.fillText(config.appName, cx, cy - 10);
+    ctx.fillStyle = colors.brass;
+    ctx.font = "600 28px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(config.appName, cx, cy - 10);
 
-    context.fillStyle = colors.textMuted;
-    context.font = "400 15px ui-monospace, SFMono-Regular, Menlo, monospace";
-    context.fillText(
-      `Canvas Ready · Logical ${logicalWidth}×${logicalHeight}`,
+    ctx.fillStyle = colors.textMuted;
+    ctx.font = "400 15px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillText(
+      `Engine Active · ${engine.fps} FPS · dt ${(engine.deltaTime * 1000).toFixed(1)}ms`,
       cx,
       cy + 24
     );
 
-    context.restore();
+    ctx.restore();
   }
 
-  function render() {
-    // Reset transform and clear in device pixels
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = config.colors.background;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    // Switch to CSS pixel space for full-bleed background grid
-    ctx.setTransform(viewport.dpr, 0, 0, viewport.dpr, 0, 0);
-    drawGrid(ctx, viewport.cssWidth, viewport.cssHeight);
-
-    // Switch to centered, aspect-preserving logical coordinate space
-    ctx.setTransform(
-      viewport.dpr * viewport.scale,
-      0,
-      0,
-      viewport.dpr * viewport.scale,
-      viewport.dpr * viewport.offsetX,
-      viewport.dpr * viewport.offsetY
-    );
-    drawLogicalFrame(ctx);
+  function updateStatus(engine) {
+    if (!statusEl) return;
+    const { cssWidth, cssHeight, dpr } = engine.viewport;
+    statusEl.textContent = `${cssWidth}×${cssHeight} @ ${dpr}x · ${engine.fps} FPS`;
   }
 
-  // Expose minimal API for upcoming commits
-  window.CompassAbacus = {
+  const engine = new window.RenderEngine({
     canvas,
-    ctx,
-    viewport,
-    resize: resizeCanvas,
-    render,
+    container: stage,
+    config,
+    onUpdate(dt, eng) {
+      reticleAngle = (reticleAngle + dt * 0.45) % (Math.PI * 2);
+      if (eng.frameCount % 15 === 0) {
+        updateStatus(eng);
+      }
+    },
+    onRender(ctx, eng) {
+      eng.beginScreenSpace();
+      drawGrid(ctx, eng.viewport.cssWidth, eng.viewport.cssHeight);
+
+      eng.beginLogicalSpace();
+      drawCompassReticle(ctx, eng);
+    },
+    onResize() {
+      if (typeof engine !== "undefined") {
+        updateStatus(engine);
+      }
+    },
+  });
+
+  updateStatus(engine);
+  engine.start();
+
+  window.CompassAbacus = {
+    engine,
+    config,
+    utils: window.CompassUtils,
   };
-
-  if (typeof ResizeObserver === "function") {
-    const observer = new ResizeObserver(() => resizeCanvas());
-    observer.observe(stage);
-  } else {
-    window.addEventListener("resize", resizeCanvas);
-  }
-
-  resizeCanvas();
 })();
