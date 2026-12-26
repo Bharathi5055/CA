@@ -394,7 +394,7 @@
         }
       },
 
-      render(ctx, { config, engine, state }) {
+      render(ctx, { config, engine, state, env }) {
         const { logicalWidth, logicalHeight, colors } = config;
         const cx = logicalWidth / 2;
         const {
@@ -408,13 +408,18 @@
         const totalStars = getTotalStars(progress);
         const completedCount = getCompletedCount(progress);
 
-        engine.beginScreenSpace();
-        drawOceanBackdrop(
-          ctx,
-          engine.viewport.cssWidth,
-          engine.viewport.cssHeight,
-          colors
-        );
+        if (env) {
+          env.renderBackdrop(ctx, engine);
+          env.renderChart(ctx, engine, { showIslands: true, showMachinery: true });
+        } else {
+          engine.beginScreenSpace();
+          drawOceanBackdrop(
+            ctx,
+            engine.viewport.cssWidth,
+            engine.viewport.cssHeight,
+            colors
+          );
+        }
 
         engine.beginLogicalSpace();
         drawChartBorder(ctx, logicalWidth, logicalHeight, colors);

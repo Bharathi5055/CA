@@ -425,19 +425,25 @@
         }
       },
 
-      render(ctx, { config, engine, state }) {
+      render(ctx, { config, engine, state, env }) {
         const { colors, logicalWidth, logicalHeight } = config;
 
-        engine.beginScreenSpace();
-        drawOceanBackdrop(
-          ctx,
-          engine.viewport.cssWidth,
-          engine.viewport.cssHeight,
-          colors
-        );
+        if (env) {
+          env.renderBackdrop(ctx, engine);
+          env.renderChart(ctx, engine, { showIslands: true, showMachinery: true });
+        } else {
+          engine.beginScreenSpace();
+          drawOceanBackdrop(
+            ctx,
+            engine.viewport.cssWidth,
+            engine.viewport.cssHeight,
+            colors
+          );
+          engine.beginLogicalSpace();
+          drawBackgroundChart(ctx, config);
+        }
 
         engine.beginLogicalSpace();
-        drawBackgroundChart(ctx, config);
         if (state.get("particlesEnabled", true)) {
           drawParticles(ctx);
         }

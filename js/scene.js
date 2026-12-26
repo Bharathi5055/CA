@@ -7,11 +7,12 @@
   const { clamp, easing } = window.CompassUtils;
 
   class SceneManager {
-    constructor({ config, state, engine = null, sound = null }) {
+    constructor({ config, state, engine = null, sound = null, env = null }) {
       this.config = config;
       this.state = state;
       this.engine = engine;
       this.sound = sound;
+      this.env = env;
       this.scenes = new Map();
       this.currentName = null;
       this.currentScene = null;
@@ -44,6 +45,7 @@
         state: this.state,
         engine: this.engine,
         sound: this.sound,
+        env: this.env,
         scenes: this,
         utils: window.CompassUtils,
       };

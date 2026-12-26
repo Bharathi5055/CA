@@ -68,7 +68,8 @@
   );
 
   const sound = new window.SoundManager(state);
-  const scenes = new window.SceneManager({ config, state, sound });
+  const env = new window.NauticalEnvironment(config);
+  const scenes = new window.SceneManager({ config, state, sound, env });
 
   scenes.register("loading", window.CompassScenes.createLoadingScene());
   scenes.register("menu", window.CompassScenes.createMenuScene());
@@ -90,6 +91,7 @@
     container: stage,
     config,
     onUpdate(dt, eng) {
+      env.update(dt);
       scenes.update(dt);
       if (eng.frameCount % 15 === 0) {
         updateStatus(eng);
@@ -142,6 +144,7 @@
     utils: window.CompassUtils,
     state,
     sound,
+    env,
     engine,
     scenes,
   };
