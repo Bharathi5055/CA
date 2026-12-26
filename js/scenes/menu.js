@@ -371,7 +371,7 @@
 
         if (activated === "play") {
           if (sound) sound.playConfirm();
-          scenes.switchTo("game", { mode: "new" }, { duration: 0.4 });
+          scenes.switchTo("levels", {}, { duration: 0.4 });
           return;
         }
 

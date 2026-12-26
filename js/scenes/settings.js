@@ -154,9 +154,10 @@
 
         if (activated === "reset") {
           state.set("savedVoyage", null);
+          state.set("levelProgress", window.CompassLevels.getDefaultProgress());
           if (sound) sound.playClick();
           syncButtons(config, state);
-          feedbackText = "Saved voyage cleared";
+          feedbackText = "Saved voyage & level progress cleared";
           feedbackTimer = 2.2;
           return;
         }

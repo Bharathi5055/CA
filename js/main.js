@@ -5,6 +5,7 @@
     particles: "compass_abacus_particles_enabled",
     difficulty: "compass_abacus_difficulty",
     save: "compass_abacus_saved_voyage",
+    levelProgress: "compass_abacus_level_progress",
   });
 
   function readStorage(key, fallback) {
@@ -47,6 +48,9 @@
     particlesEnabled: readStorage(STORAGE_KEYS.particles, true),
     difficulty: readStorage(STORAGE_KEYS.difficulty, "Navigator"),
     savedVoyage: readStorage(STORAGE_KEYS.save, null),
+    levelProgress: window.CompassLevels.normalizeProgress(
+      readStorage(STORAGE_KEYS.levelProgress, null)
+    ),
   });
 
   // Persist user preferences and voyage checkpoints automatically
@@ -59,12 +63,16 @@
   state.subscribe("savedVoyage", (val) =>
     writeStorage(STORAGE_KEYS.save, val)
   );
+  state.subscribe("levelProgress", (val) =>
+    writeStorage(STORAGE_KEYS.levelProgress, val)
+  );
 
   const sound = new window.SoundManager(state);
   const scenes = new window.SceneManager({ config, state, sound });
 
   scenes.register("loading", window.CompassScenes.createLoadingScene());
   scenes.register("menu", window.CompassScenes.createMenuScene());
+  scenes.register("levels", window.CompassScenes.createLevelsScene());
   scenes.register("instructions", window.CompassScenes.createInstructionsScene());
   scenes.register("settings", window.CompassScenes.createSettingsScene());
   scenes.register("game", window.CompassScenes.createGameScene());
