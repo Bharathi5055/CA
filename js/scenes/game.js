@@ -193,7 +193,7 @@
         sceneTime += dt;
       },
 
-      render(ctx, { config, engine, env }) {
+      render(ctx, { config, engine, state, env }) {
         const { logicalWidth, logicalHeight, colors } = config;
         const cx = logicalWidth / 2;
         const level = window.CompassLevels.getLevelById(levelId);
@@ -201,6 +201,7 @@
         if (env) {
           env.renderBackdrop(ctx, engine);
           env.renderChart(ctx, engine, { showIslands: true, showMachinery: true });
+          env.renderAtmosphere(ctx, engine, state, { lightBeam: true });
         } else {
           engine.beginScreenSpace();
           drawOceanBackdrop(

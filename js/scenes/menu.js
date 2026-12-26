@@ -431,6 +431,7 @@
         if (env) {
           env.renderBackdrop(ctx, engine);
           env.renderChart(ctx, engine, { showIslands: true, showMachinery: true });
+          env.renderAtmosphere(ctx, engine, state, { lightBeam: true });
         } else {
           engine.beginScreenSpace();
           drawOceanBackdrop(
@@ -441,12 +442,12 @@
           );
           engine.beginLogicalSpace();
           drawBackgroundChart(ctx, config);
+          if (state.get("particlesEnabled", true)) {
+            drawParticles(ctx);
+          }
         }
 
         engine.beginLogicalSpace();
-        if (state.get("particlesEnabled", true)) {
-          drawParticles(ctx);
-        }
         drawChartBorder(ctx, logicalWidth, logicalHeight, colors);
 
         drawMenuCompass(ctx, logicalWidth / 2, 198, 92, colors);

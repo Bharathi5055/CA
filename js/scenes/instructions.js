@@ -100,17 +100,23 @@
         }
       },
 
-      render(ctx, { config, engine }) {
+      render(ctx, { config, engine, state, env }) {
         const { logicalWidth, logicalHeight, colors } = config;
         const cx = logicalWidth / 2;
 
-        engine.beginScreenSpace();
-        drawOceanBackdrop(
-          ctx,
-          engine.viewport.cssWidth,
-          engine.viewport.cssHeight,
-          colors
-        );
+        if (env) {
+          env.renderBackdrop(ctx, engine);
+          env.renderChart(ctx, engine, { showIslands: false, showMachinery: true });
+          env.renderAtmosphere(ctx, engine, state, { lightBeam: false });
+        } else {
+          engine.beginScreenSpace();
+          drawOceanBackdrop(
+            ctx,
+            engine.viewport.cssWidth,
+            engine.viewport.cssHeight,
+            colors
+          );
+        }
 
         engine.beginLogicalSpace();
         drawChartBorder(ctx, logicalWidth, logicalHeight, colors);

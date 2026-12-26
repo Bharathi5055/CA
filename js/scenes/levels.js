@@ -411,6 +411,7 @@
         if (env) {
           env.renderBackdrop(ctx, engine);
           env.renderChart(ctx, engine, { showIslands: true, showMachinery: true });
+          env.renderAtmosphere(ctx, engine, state, { lightBeam: true });
         } else {
           engine.beginScreenSpace();
           drawOceanBackdrop(
