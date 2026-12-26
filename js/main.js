@@ -1,6 +1,34 @@
 (() => {
   "use strict";
 
+  const STORAGE_KEYS = Object.freeze({
+    particles: "compass_abacus_particles_enabled",
+    difficulty: "compass_abacus_difficulty",
+    save: "compass_abacus_saved_voyage",
+  });
+
+  function readStorage(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw === null) return fallback;
+      return JSON.parse(raw);
+    } catch {
+      return fallback;
+    }
+  }
+
+  function writeStorage(key, value) {
+    try {
+      if (value === null || value === undefined) {
+        localStorage.removeItem(key);
+      } else {
+        localStorage.setItem(key, JSON.stringify(value));
+      }
+    } catch {
+      // Ignore storage restrictions
+    }
+  }
+
   const config = window.COMPASS_ABACUS_CONFIG;
   const stage = document.getElementById("canvas-stage");
   const canvas = document.getElementById("abacus-canvas");
@@ -16,16 +44,30 @@
     assetsLoaded: false,
     assets: {},
     soundEnabled: true,
-    particlesEnabled: true,
-    difficulty: "Navigator",
-    savedVoyage: null,
+    particlesEnabled: readStorage(STORAGE_KEYS.particles, true),
+    difficulty: readStorage(STORAGE_KEYS.difficulty, "Navigator"),
+    savedVoyage: readStorage(STORAGE_KEYS.save, null),
   });
+
+  // Persist user preferences and voyage checkpoints automatically
+  state.subscribe("particlesEnabled", (val) =>
+    writeStorage(STORAGE_KEYS.particles, Boolean(val))
+  );
+  state.subscribe("difficulty", (val) =>
+    writeStorage(STORAGE_KEYS.difficulty, val)
+  );
+  state.subscribe("savedVoyage", (val) =>
+    writeStorage(STORAGE_KEYS.save, val)
+  );
 
   const sound = new window.SoundManager(state);
   const scenes = new window.SceneManager({ config, state, sound });
 
   scenes.register("loading", window.CompassScenes.createLoadingScene());
   scenes.register("menu", window.CompassScenes.createMenuScene());
+  scenes.register("instructions", window.CompassScenes.createInstructionsScene());
+  scenes.register("settings", window.CompassScenes.createSettingsScene());
+  scenes.register("game", window.CompassScenes.createGameScene());
   scenes.register("ready", window.CompassScenes.createReadyScene());
 
   function updateStatus(eng) {
