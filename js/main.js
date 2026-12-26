@@ -15,10 +15,17 @@
     loadingProgress: 0,
     assetsLoaded: false,
     assets: {},
+    soundEnabled: true,
+    particlesEnabled: true,
+    difficulty: "Navigator",
+    savedVoyage: null,
   });
 
-  const scenes = new window.SceneManager({ config, state });
+  const sound = new window.SoundManager(state);
+  const scenes = new window.SceneManager({ config, state, sound });
+
   scenes.register("loading", window.CompassScenes.createLoadingScene());
+  scenes.register("menu", window.CompassScenes.createMenuScene());
   scenes.register("ready", window.CompassScenes.createReadyScene());
 
   function updateStatus(eng) {
@@ -50,6 +57,30 @@
   });
 
   scenes.attachEngine(engine);
+
+  canvas.addEventListener("pointermove", (e) => {
+    const pt = engine.screenToLogical(e.clientX, e.clientY);
+    scenes.handlePointerMove(pt.x, pt.y);
+  });
+
+  canvas.addEventListener("pointerdown", (e) => {
+    const pt = engine.screenToLogical(e.clientX, e.clientY);
+    scenes.handlePointerDown(pt.x, pt.y);
+  });
+
+  canvas.addEventListener("pointerup", (e) => {
+    const pt = engine.screenToLogical(e.clientX, e.clientY);
+    scenes.handlePointerUp(pt.x, pt.y);
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "m" || e.key === "M") {
+      sound.toggle();
+      return;
+    }
+    scenes.handleKeyDown(e);
+  });
+
   state.subscribe("activeScene", () => updateStatus(engine));
 
   scenes.switchTo("loading", {}, { duration: 0 });
@@ -60,6 +91,7 @@
     config,
     utils: window.CompassUtils,
     state,
+    sound,
     engine,
     scenes,
   };

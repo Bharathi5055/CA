@@ -609,7 +609,8 @@
           holdTimer += dt;
           if (!completed && holdTimer >= 0.55) {
             completed = true;
-            scenes.switchTo("ready", {}, { duration: 0.55 });
+            const nextScene = scenes.has("menu") ? "menu" : "ready";
+            scenes.switchTo(nextScene, {}, { duration: 0.55 });
           }
         }
       },

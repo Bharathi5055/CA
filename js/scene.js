@@ -7,10 +7,11 @@
   const { clamp, easing } = window.CompassUtils;
 
   class SceneManager {
-    constructor({ config, state, engine = null }) {
+    constructor({ config, state, engine = null, sound = null }) {
       this.config = config;
       this.state = state;
       this.engine = engine;
+      this.sound = sound;
       this.scenes = new Map();
       this.currentName = null;
       this.currentScene = null;
@@ -19,6 +20,10 @@
 
     attachEngine(engine) {
       this.engine = engine;
+    }
+
+    attachSound(sound) {
+      this.sound = sound;
     }
 
     register(name, scene) {
@@ -38,9 +43,49 @@
         config: this.config,
         state: this.state,
         engine: this.engine,
+        sound: this.sound,
         scenes: this,
         utils: window.CompassUtils,
       };
+    }
+
+    handlePointerMove(x, y) {
+      if (this.transition) return;
+      if (
+        this.currentScene &&
+        typeof this.currentScene.onPointerMove === "function"
+      ) {
+        this.currentScene.onPointerMove(x, y, this.getContext());
+      }
+    }
+
+    handlePointerDown(x, y) {
+      if (this.transition) return;
+      if (
+        this.currentScene &&
+        typeof this.currentScene.onPointerDown === "function"
+      ) {
+        this.currentScene.onPointerDown(x, y, this.getContext());
+      }
+    }
+
+    handlePointerUp(x, y) {
+      if (this.transition) return;
+      if (
+        this.currentScene &&
+        typeof this.currentScene.onPointerUp === "function"
+      ) {
+        this.currentScene.onPointerUp(x, y, this.getContext());
+      }
+    }
+
+    handleKeyDown(event) {
+      if (
+        this.currentScene &&
+        typeof this.currentScene.onKeyDown === "function"
+      ) {
+        this.currentScene.onKeyDown(event, this.getContext());
+      }
     }
 
     switchTo(name, params = {}, options = {}) {
